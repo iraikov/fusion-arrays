@@ -8,7 +8,7 @@
  (category data)
 
  ; A list of eggs fusion-arrays depends on.
- (dependencies datatype matchable random-mtzig)
+ (dependencies datatype matchable random-mtzig srfi-69)
 
  (author "Ivan Raikov")
 
