@@ -6,14 +6,14 @@
 # include <omp.h>
 
 int main ( void );
-void ccopy ( int n, double x[], double y[] );
+static void ccopy ( int n, double x[], double y[] );
 void cfft2 ( int n, double x[], double y[], double w[], double sgn );
 void cffti ( int n, double w[] );
-double cpu_time ( void );
-double ggl ( double *ds );
-void step ( int n, int mj, double a[], double b[], double c[], double d[], 
+static double cpu_time ( void );
+static double ggl ( double *ds );
+static void step ( int n, int mj, double a[], double b[], double c[], double d[],
   double w[], double sgn );
-void timestamp ( void );
+static void timestamp ( void );
 
 /******************************************************************************/
 
@@ -212,7 +212,7 @@ int main ( void )
 }
 /******************************************************************************/
 
-void ccopy ( int n, double x[], double y[] )
+static void ccopy ( int n, double x[], double y[] )
 
 /******************************************************************************/
 /*
@@ -403,7 +403,7 @@ void cffti ( int n, double w[] )
 }
 /*******************************************************************************/
 
-double cpu_time ( void )
+static double cpu_time ( void )
 
 /*******************************************************************************/
 /*
@@ -432,7 +432,7 @@ double cpu_time ( void )
 }
 /******************************************************************************/
 
-double ggl ( double *seed )
+static double ggl ( double *seed )
 
 /******************************************************************************/
 /* 
@@ -477,7 +477,7 @@ double ggl ( double *seed )
 }
 /******************************************************************************/
 
-void step ( int n, int mj, double a[], double b[], double c[],
+static void step ( int n, int mj, double a[], double b[], double c[],
   double d[], double w[], double sgn )
 
 /******************************************************************************/
@@ -554,7 +554,7 @@ void step ( int n, int mj, double a[], double b[], double c[],
 }
 /******************************************************************************/
 
-void timestamp ( void )
+static void timestamp ( void )
 
 /******************************************************************************/
 /*

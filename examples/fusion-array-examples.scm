@@ -200,12 +200,12 @@
       (print "  Complex expression complexity: " (array-complexity complex))
       
       ;; Time simple expression
-      (let ((start (current-milliseconds)))
+      (let ((start (current-process-milliseconds)))
         (let ((result1 (compute! simple)))
-          (let ((mid (current-milliseconds)))
+          (let ((mid (current-process-milliseconds)))
             ;; Time complex expression  
             (let ((result2 (compute! complex)))
-              (let ((end (current-milliseconds)))
+              (let ((end (current-process-milliseconds)))
                 (print "  Simple time: " (- mid start) " ms")
                 (print "  Complex time: " (- end mid) " ms")
                 ))))

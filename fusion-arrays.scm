@@ -38,7 +38,7 @@
  ;fusion-stats clear-fusion-stats! profile-computation
  array-complexity fusion-plan pp-fusion)
 
-(import scheme (chicken base) (chicken foreign)
+(import scheme (scheme base) (chicken base) (chicken foreign)
         (chicken memory) (chicken bitwise) (chicken locative)
         datatype matchable srfi-1 srfi-4 srfi-69
         (prefix random-mtzig random:))
@@ -293,6 +293,12 @@
     
     (($ farray 'fusion-expr 'moving-std (source) (window-size) _ _ _)
      (moving-std-at-index source index window-size))
+
+    (($ farray 'fusion-expr 'moving-min (source) (window-size) _ _ _)
+     (moving-min-at-index source index window-size))
+
+    (($ farray 'fusion-expr 'moving-max (source) (window-size) _ _ _)
+     (moving-max-at-index source index window-size))
     
     ;; Convolution - evaluated using direct convolution at each point
     (($ farray 'fusion-expr 'convolve (signal kernel) (mode) _ _ _)
@@ -678,12 +684,15 @@
 
 ;;; Filter operation (creates sparse representation)
 (define (array-filter predicate arr)
-  "Lazy filter operation - creates sparse array representation"
-  (let* ((size (array-size arr))
-         (arr-type (get-array-type arr)))
-    ;; Note: This creates a sparse representation where filtered elements are 0
-    ;; For true filtering, we'd need to compute the actual result size
-    (fusion-expr 'filter (list arr) (list predicate) arr-type size '())))
+  "Filter operation - forces materialization to compute the true result size"
+  (let ((size (array-size arr))
+        (arr-type (get-array-type arr)))
+    (let loop ((i 0) (matches '()))
+      (if (= i size)
+          (array-from-list (reverse matches) arr-type)
+          (let ((val (array-ref arr i)))
+            (loop (+ i 1)
+                  (if (predicate val) (cons val matches) matches)))))))
 
 ;;; Zip operation
 (define (array-zip func . arrays)
@@ -775,17 +784,17 @@
                  result-type result-size '())))
 
 (define (array-moving-min arr window-size)
-  "Lazy moving minimum"
+  "Lazy moving minimum (centered window, same size as input)"
   (let* ((size (array-size arr))
-         (result-size (max 0 (+ (- size window-size) 1)))
+         (result-size size)
          (result-type (get-array-type arr)))
     (fusion-expr 'moving-min (list arr) (list window-size)
                  result-type result-size '())))
 
 (define (array-moving-max arr window-size)
-  "Lazy moving maximum"
+  "Lazy moving maximum (centered window, same size as input)"
   (let* ((size (array-size arr))
-         (result-size (max 0 (+ (- size window-size) 1)))
+         (result-size size)
          (result-type (get-array-type arr)))
     (fusion-expr 'moving-max (list arr) (list window-size)
                  result-type result-size '())))
@@ -811,13 +820,19 @@
 
 (define (array-every? predicate arr)
   "Test if predicate is true for all elements"
-  (let ((filtered (array-filter predicate arr)))
-    (= (array-size filtered) (array-size arr))))
+  (let ((size (array-size arr)))
+    (let loop ((i 0))
+      (cond ((= i size) #t)
+            ((predicate (array-ref arr i)) (loop (+ i 1)))
+            (else #f)))))
 
 (define (array-any? predicate arr)
   "Test if predicate is true for any element"
-  (let ((filtered (array-filter predicate arr)))
-    (> (array-size filtered) 0)))
+  (let ((size (array-size arr)))
+    (let loop ((i 0))
+      (cond ((= i size) #f)
+            ((predicate (array-ref arr i)) #t)
+            (else (loop (+ i 1)))))))
 
 (define (array-count predicate arr)
   "Count elements satisfying predicate"
@@ -835,7 +850,7 @@
       (if (= i size)
           (array-from-list (reverse indices))
           (loop (+ i 1)
-                (if (array-ref arr i)
+                (if (predicate (array-ref arr i))
                     (cons i indices)
                     indices))))
     ))
@@ -850,7 +865,7 @@
           (let* ((val (array-ref arr i))
                  (seen? (hash-table-exists? seen val)))
             (if (not seen?) (hash-table-set! seen val #t))
-            (loop (+ i 1) (if (not seen)
+            (loop (+ i 1) (if (not seen?)
                               (cons val unique-list)
                               unique-list))))
       ))
@@ -1020,7 +1035,7 @@
   (case mode
     ((full)
      ;; Full correlation: convolve arr1 with reversed arr2
-     (let ((rev-arr2 (array-slice arr2 (- (array-size arr2) 1) -1 -1)))
+     (let ((rev-arr2 (array-select arr2 (reverse (iota (array-size arr2))))))
        (array-convolve arr1 rev-arr2 'full)))
     ((valid)
      (array-convolve arr1 arr2 'valid))
@@ -1258,7 +1273,25 @@
             ))
       ))
   )
-      
+
+(define (moving-min-at-index source index window-size)
+  "Compute moving minimum at specific index"
+  (let ((start (max 0 (- index (quotient window-size 2))))
+        (end (min (array-size source) (+ index (quotient window-size 2) 1))))
+    (let loop ((i (+ start 1)) (m (evaluate-fusion-at-index source start)))
+      (if (= i end)
+          m
+          (loop (+ i 1) (min m (evaluate-fusion-at-index source i)))))))
+
+(define (moving-max-at-index source index window-size)
+  "Compute moving maximum at specific index"
+  (let ((start (max 0 (- index (quotient window-size 2))))
+        (end (min (array-size source) (+ index (quotient window-size 2) 1))))
+    (let loop ((i (+ start 1)) (m (evaluate-fusion-at-index source start)))
+      (if (= i end)
+          m
+          (loop (+ i 1) (max m (evaluate-fusion-at-index source i)))))))
+
 
 (define (convolve-at-index signal kernel index mode)
   "Compute convolution at specific index"
